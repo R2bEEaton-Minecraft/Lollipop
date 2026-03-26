@@ -1,33 +1,35 @@
 package owmii.lib.registry;
 
-import com.google.common.collect.Lists;
-import net.minecraft.block.Block;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityClassification;
-import net.minecraft.entity.EntityType;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemGroup;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.tileentity.TileEntityType;
-import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.event.RegistryEvent;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.registries.IForgeRegistryEntry;
-import owmii.lib.block.IBlock;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-@SuppressWarnings({"unchecked", "ConstantConditions"})
-public class Registry<T extends IForgeRegistryEntry<T>> {
-    private final LinkedHashMap<ResourceLocation, List<T>> objects;
+@SuppressWarnings("unchecked")
+public class Registry<T> {
+    private final LinkedHashMap<ResourceLocation, List<RegistryObject<? extends T>>> objects;
     private final Class<T> clazz;
     private final String id;
+    private final DeferredRegister<T> register;
     private boolean frozen;
 
     public Registry(Class<T> clazz, String id) {
@@ -38,107 +40,75 @@ public class Registry<T extends IForgeRegistryEntry<T>> {
         this(clazz, registry.objects, id);
     }
 
-    public Registry(Class<T> clazz, LinkedHashMap<ResourceLocation, List<T>> objects, String id) {
+    public Registry(Class<T> clazz, LinkedHashMap<ResourceLocation, List<RegistryObject<? extends T>>> objects, String id) {
         this.clazz = clazz;
         this.id = id;
         this.objects = new LinkedHashMap<>(objects);
+        this.register = createDeferredRegister();
     }
 
-    public <E extends Entity> EntityType<E> register(String name, EntityType.IFactory<E> factory, EntityClassification classification, float width, float height, int updateInterval, int range, boolean sendVelocity) {
-        EntityType<E> entityType = EntityType.Builder.create(factory, classification).size(width, height).setUpdateInterval(updateInterval).setTrackingRange(range).setShouldReceiveVelocityUpdates(sendVelocity).build(name);
-        register(name, (T) entityType);
-        return entityType;
-    }
-
-    public <E extends TileEntity> TileEntityType<E> register(String name, Supplier<? extends E> factory, Block... blocks) {
-        TileEntityType<E> type = TileEntityType.Builder.create((Supplier) factory, blocks).build(null);
-        register(name, (T) type);
-        return type;
-    }
-
-    public <O extends T, V extends Enum<V> & IVariant<V>> O register(String name, O o, V v) {
-        final O t = register(name + "_" + v.getName(), o, false);
+    public <E extends Entity> RegistryObject<EntityType<E>> register(String name, EntityType.EntityFactory<E> factory, MobCategory category, float width, float height, int updateInterval, int range, boolean sendVelocity) {
         ResourceLocation key = new ResourceLocation(this.id, name);
-        List<T> sibling = getSiblings(key);
-        sibling.add(t);
-        this.objects.put(key, sibling);
-        return t;
+        DeferredRegister<EntityType<?>> entityRegister = (DeferredRegister<EntityType<?>>) (DeferredRegister<?>) this.register;
+        RegistryObject<EntityType<E>> object = (RegistryObject<EntityType<E>>) (RegistryObject<?>) entityRegister.register(name, () -> EntityType.Builder.of(factory, category)
+                .sized(width, height)
+                .updateInterval(updateInterval)
+                .clientTrackingRange(range)
+                .setShouldReceiveVelocityUpdates(sendVelocity)
+                .build(name));
+        this.objects.put(key, List.of((RegistryObject<? extends T>) (RegistryObject<?>) object));
+        return object;
     }
 
-    public <O extends T> O register(String name, O o) {
-        return register(name, o, true);
+    public <E extends BlockEntity> RegistryObject<BlockEntityType<E>> register(String name, Supplier<? extends E> factory, Block... blocks) {
+        ResourceLocation key = new ResourceLocation(this.id, name);
+        DeferredRegister<BlockEntityType<?>> blockEntityRegister = (DeferredRegister<BlockEntityType<?>>) (DeferredRegister<?>) this.register;
+        RegistryObject<BlockEntityType<E>> object = (RegistryObject<BlockEntityType<E>>) (RegistryObject<?>) blockEntityRegister.register(name, () -> (BlockEntityType<E>) BlockEntityType.Builder.of((pos, state) -> factory.get(), blocks).build(null));
+        this.objects.put(key, List.of((RegistryObject<? extends T>) (RegistryObject<?>) object));
+        return object;
     }
 
-    private <O extends T> O register(String name, O o, boolean flag) {
-        o.setRegistryName(new ResourceLocation(this.id, name));
-        if (o instanceof IRegistryObject) {
-            ((IRegistryObject) o).setRegistry(this);
-        }
-        if (flag) {
-            this.objects.put(o.getRegistryName(), Lists.newArrayList(o));
-        }
-        return o;
+    public <O extends T> RegistryObject<O> register(String name, Supplier<? extends O> supplier) {
+        ResourceLocation key = new ResourceLocation(this.id, name);
+        RegistryObject<O> object = this.register.register(name, supplier);
+        this.objects.put(key, List.of(object));
+        return object;
     }
 
-    public List<T> getSiblings(String name) {
+    public List<RegistryObject<? extends T>> getSiblings(String name) {
         return getSiblings(new ResourceLocation(this.id, name));
     }
 
-    public List<T> getSiblings(ResourceLocation key) {
+    public List<RegistryObject<? extends T>> getSiblings(ResourceLocation key) {
         return this.objects.getOrDefault(key, new ArrayList<>());
     }
 
     public void init() {
-        if (this.frozen) return;
-        FMLJavaModLoadingContext.get().getModEventBus().addGenericListener(this.clazz, this::registerAll);
+        if (this.frozen) {
+            return;
+        }
+        IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        this.register.register(bus);
         this.frozen = true;
     }
 
-    public void registerAll(RegistryEvent.Register<T> event) {
-        forEach(t -> event.getRegistry().register(t));
-    }
-
-    public Registry<Item> getBlockItems(@Nullable ItemGroup group) {
+    public Registry<Item> getBlockItems(CreativeModeTab ignoredTab) {
         Registry<Item> reg = new Registry<>(Item.class, this.id);
-        forEach(object -> {
-            if (object instanceof Block) {
-                Block block = (Block) object;
-                ResourceLocation rl = block.getRegistryName();
-                if (block instanceof IBlock) {
-                    Item im = ((IBlock) object).getBlockItem(new Item.Properties(), group);
-                    boolean flag = true;
-                    if (block instanceof IVariantEntry) {
-                        IVariantEntry v = (IVariantEntry) block;
-                        if (!(v.getVariant() instanceof IVariant.Single)) { // TODO: optimise
-                            ResourceLocation key = v.getSiblingsKey(v);
-                            final Item t = reg.register(key.getPath() + "_" + v.getVariant().getName(), im, false);
-                            List<Item> sibling = reg.getSiblings(key);
-                            sibling.add(t);
-                            reg.objects.put(key, sibling);
-                            flag = false;
-                        }
-                    }
-                    if (flag)
-                        reg.register(rl.getPath(), im, true);
-                } else {
-                    Item.Properties properties = new Item.Properties();
-                    if (group != null) properties.group(group);
-                    reg.register(rl.getPath(), new BlockItem((Block) object, properties));
+        for (Map.Entry<ResourceLocation, List<RegistryObject<? extends T>>> entry : this.objects.entrySet()) {
+            for (RegistryObject<? extends T> object : entry.getValue()) {
+                if (Block.class.isAssignableFrom(this.clazz)) {
+                    reg.register(entry.getKey().getPath(), () -> new BlockItem((Block) object.get(), new Item.Properties()));
                 }
             }
-        });
+        }
         return reg;
     }
 
     public void forEach(Consumer<T> action) {
-        this.objects.forEach((rl, ts) -> ts.forEach(action));
+        this.objects.values().forEach(values -> values.forEach(value -> action.accept(value.get())));
     }
 
-    public <V extends Enum<V> & IVariant<V>> VarReg<V, T> getVar(String name, VarReg.VarObject<V, T> varObject, V[] variants) {
-        return new VarReg<>(name, varObject, variants, this);
-    }
-
-    public LinkedHashMap<ResourceLocation, List<T>> getObjects() {
+    public LinkedHashMap<ResourceLocation, List<RegistryObject<? extends T>>> getObjects() {
         return this.objects;
     }
 
@@ -146,4 +116,22 @@ public class Registry<T extends IForgeRegistryEntry<T>> {
         return this.id;
     }
 
+    private DeferredRegister<T> createDeferredRegister() {
+        if (this.clazz == (Class<?>) Block.class) {
+            return (DeferredRegister<T>) DeferredRegister.create(ForgeRegistries.BLOCKS, this.id);
+        }
+        if (this.clazz == (Class<?>) Item.class) {
+            return (DeferredRegister<T>) DeferredRegister.create(ForgeRegistries.ITEMS, this.id);
+        }
+        if (this.clazz == (Class<?>) EntityType.class) {
+            return (DeferredRegister<T>) DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, this.id);
+        }
+        if (this.clazz == (Class<?>) BlockEntityType.class) {
+            return (DeferredRegister<T>) DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, this.id);
+        }
+        if (this.clazz == (Class<?>) SoundEvent.class) {
+            return (DeferredRegister<T>) DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, this.id);
+        }
+        throw new IllegalStateException("Unsupported registry class: " + this.clazz.getName());
+    }
 }
