@@ -1,64 +1,114 @@
-buildscript {
-    repositories {
-        maven { url = 'https://files.minecraftforge.net/maven' }
-        jcenter()
-        mavenCentral()
-    }
-    dependencies {
-        classpath group: 'net.minecraftforge.gradle', name: 'ForgeGradle', version: '4.1.+', changing: true
-    }
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
 }
 
-apply plugin: 'net.minecraftforge.gradle'
-apply plugin: 'idea'
-
-version = minecraft_version + '-' + mod_version
+version = "${minecraft_version}-${mod_version}"
 group = mod_group
-archivesBaseName = mod_name
 
-sourceCompatibility = targetCompatibility = compileJava.sourceCompatibility = compileJava.targetCompatibility = '1.8'
+base {
+    archivesName = mod_name
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
+}
 
 minecraft {
     mappings channel: mappings_channel, version: mappings_version
-    accessTransformer = file('/src/main/resources/META-INF/accesstransformer.cfg')
-}
+    copyIdeResources = true
 
-tasks.withType(Jar) {
-    def out = file("../_JARS")
-    doFirst {
-        for (def file : out.listFiles()) {
-            delete(file)
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+
+            mods {
+                lollipop {
+                    source sourceSets.main
+                }
+            }
+        }
+
+        client {
+        }
+
+        server {
         }
     }
-    destinationDir = out
+}
+
+sourceSets {
+    main {
+        java {
+            srcDirs = ['src/main/java']
+            include 'owmii/lib/Lollipop.java'
+            include 'owmii/lib/api/**'
+            include 'owmii/lib/client/screen/ScreenBase.java'
+            include 'owmii/lib/client/screen/Texture.java'
+            include 'owmii/lib/client/screen/widget/IconButton.java'
+            include 'owmii/lib/client/util/MC.java'
+            include 'owmii/lib/config/Config.java'
+            include 'owmii/lib/item/ItemBase.java'
+            include 'owmii/lib/network/IPacket.java'
+            include 'owmii/lib/network/Network.java'
+            include 'owmii/lib/registry/Registry.java'
+            include 'owmii/lib/util/Magnet.java'
+            include 'owmii/lib/util/Player.java'
+            include 'owmii/lib/util/Server.java'
+            include 'owmii/lib/util/Stack.java'
+            include 'owmii/lib/util/Ticker.java'
+            include 'owmii/lib/util/math/V3d.java'
+        }
+    }
 }
 
 repositories {
-    maven { url = "http://dvs1.progwml6.com/files/maven" } //JEI
-    maven { url = "https://maven.theillusivec4.top" } //Curios
-    maven { url 'https://maven.latmod.com/' }
-    maven { url "https://maven.blamejared.com" } // Botania
+    mavenCentral()
 }
 
 dependencies {
-    minecraft 'net.minecraftforge:forge:' + minecraft_version + '-' + forge_version
-    compileOnly fg.deobf("mezz.jei:jei-${jei_version}:api")
-    runtimeOnly fg.deobf("mezz.jei:jei-${jei_version}")
-    compile fg.deobf("top.theillusivec4.curios:curios-forge:${curios_version}")
-    compileOnly fg.deobf("vazkii.botania:Botania:${botania_version}:api")
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+}
+
+def replaceProperties = [
+        minecraft_version      : minecraft_version,
+        forge_version          : forge_version,
+        loader_version_range   : loader_version_range,
+        minecraft_version_range: minecraft_version_range,
+        forge_version_range    : forge_version_range,
+        mod_id                 : mod_id,
+        mod_name               : mod_name,
+        mod_license            : mod_license,
+        mod_version            : mod_version,
+        mod_authors            : mod_authors,
+        mod_description        : mod_description
+]
+
+tasks.named('processResources', ProcessResources).configure {
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
 }
 
 jar {
     manifest {
         attributes([
-                'FMLAT'                   : 'accesstransformer.cfg',
-                "Specification-Title"     : mod_name,
-                "Specification-Vendor"    : mod_group,
-                "Specification-Version"   : mod_version,
-                "Implementation-Title"    : project.name,
-                "Implementation-Version"  : mod_version,
-                "Implementation-Vendor"   : mod_group,
-                "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
-        ],)
+                'Specification-Title'    : mod_name,
+                'Specification-Vendor'   : mod_group,
+                'Specification-Version'  : mod_version,
+                'Implementation-Title'   : project.name,
+                'Implementation-Version' : archiveVersion,
+                'Implementation-Vendor'  : mod_group,
+                'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+        ])
     }
 }

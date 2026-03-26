@@ -1,21 +1,28 @@
 modLoader="javafml"
-loaderVersion="[36,)"
+loaderVersion="${loader_version_range}"
 issueTrackerURL="https://github.com/owmii/Lollipop/issues"
-license="LGPLv3"
+license="${mod_license}"
 
 [[mods]]
-modId="lollipop"
-version="${file.jarVersion}"
-displayName="Lollipop"
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
 displayURL="https://www.curseforge.com/minecraft/mc-mods/lollipop"
-authors="owmii"
+authors="${mod_authors}"
 description='''
-A Library mod.
+${mod_description}
 '''
 
-[[dependencies.lollipop]]
+[[dependencies.${mod_id}]]
     modId="forge"
     mandatory=true
-    versionRange="[36.0.0,)"
+    versionRange="${forge_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="BOTH"

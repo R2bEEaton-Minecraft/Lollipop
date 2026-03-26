@@ -1,20 +1,17 @@
 package owmii.lib.client.screen;
 
-import com.mojang.blaze3d.matrix.MatrixStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.Widget;
-import net.minecraft.client.util.InputMappings;
-import net.minecraft.util.text.ITextComponent;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
 
-@OnlyIn(Dist.CLIENT)
 public class ScreenBase extends Screen {
     public final Minecraft mc = Minecraft.getInstance();
     public int x, y, w, h;
 
-    protected ScreenBase(ITextComponent title) {
+    protected ScreenBase(Component title) {
         super(title);
     }
 
@@ -26,26 +23,18 @@ public class ScreenBase extends Screen {
     }
 
     @Override
-    public void render(MatrixStack matrix, int mx, int my, float pt) {
-        super.render(matrix, mx, my, pt);
-        for (Widget widget : this.buttons) {
-            if (widget.isHovered()) {
-                widget.renderToolTip(matrix, mx, my);
-                return;
-            }
-        }
+    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        super.render(guiGraphics, mouseX, mouseY, partialTick);
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (super.keyPressed(keyCode, scanCode, modifiers)) {
             return true;
-        } else {
-            InputMappings.Input code = InputMappings.getInputByCode(keyCode, scanCode);
-            if (keyCode == 256 || Minecraft.getInstance().gameSettings.keyBindInventory.isActiveAndMatches(code)) {
-                closeScreen();
-                return true;
-            }
+        }
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE || this.minecraft.options.keyInventory.matches(keyCode, scanCode)) {
+            onClose();
+            return true;
         }
         return false;
     }
@@ -59,7 +48,7 @@ public class ScreenBase extends Screen {
         return mouseX >= x && mouseY >= y && mouseX < x + w && mouseY < y + h;
     }
 
-    public <T extends Widget> T addButton2(T button) {
-        return addButton(button);
+    public <T extends AbstractWidget> T addButton2(T button) {
+        return addRenderableWidget(button);
     }
 }

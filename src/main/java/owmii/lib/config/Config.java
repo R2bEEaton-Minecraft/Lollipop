@@ -10,7 +10,6 @@ import org.apache.logging.log4j.MarkerManager;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Collection;
 import java.util.function.Function;
 
@@ -19,8 +18,7 @@ public class Config {
 
     public static String createConfigDir(String path) {
         try {
-            Path configDir = Paths.get(FMLPaths.CONFIGDIR.get()
-                    .toAbsolutePath().toString(), path);
+            Path configDir = FMLPaths.CONFIGDIR.get().resolve(path);
             Files.createDirectories(configDir);
         } catch (Exception e) {
             e.printStackTrace();

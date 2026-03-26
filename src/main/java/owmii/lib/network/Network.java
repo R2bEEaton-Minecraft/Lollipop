@@ -1,23 +1,19 @@
 package owmii.lib.network;
 
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.ServerPlayerEntity;
-import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.fml.network.NetworkRegistry;
-import net.minecraftforge.fml.network.PacketDistributor;
-import net.minecraftforge.fml.network.simple.SimpleChannel;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.network.simple.SimpleChannel;
 
 public class Network {
-    private final ResourceLocation location;
     private final SimpleChannel channel;
     private int id;
 
     public Network(String id) {
-        this.location = new ResourceLocation(id, "main");
-        this.channel = NetworkRegistry.ChannelBuilder.named(this.location)
+        this.channel = NetworkRegistry.ChannelBuilder
+                .named(new ResourceLocation(id, "main"))
                 .clientAcceptedVersions("1"::equals)
                 .serverAcceptedVersions("1"::equals)
                 .networkProtocolVersion(() -> "1")
@@ -29,7 +25,6 @@ public class Network {
         this.channel.registerMessage(this.id++, (Class<T>) message.getClass(), message::encode, message::decode, message::handle);
     }
 
-    @OnlyIn(Dist.CLIENT)
     public <T> void toServer(T msg) {
         this.channel.sendToServer(msg);
     }
@@ -38,11 +33,8 @@ public class Network {
         this.channel.send(PacketDistributor.ALL.noArg(), msg);
     }
 
-    public <T> void toClient(T msg, PlayerEntity player) {
-        if (player instanceof ServerPlayerEntity) {
-            ServerPlayerEntity serverPlayer = (ServerPlayerEntity) player;
-            this.channel.send(PacketDistributor.PLAYER.with(() -> serverPlayer), msg);
-        }
+    public <T> void toClient(T msg, ServerPlayer player) {
+        this.channel.send(PacketDistributor.PLAYER.with(() -> player), msg);
     }
 
     public <T> void toTracking(T msg, Entity entity) {
