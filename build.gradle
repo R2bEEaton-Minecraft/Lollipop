@@ -99,6 +99,12 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
+afterEvaluate {
+    tasks.named('jar').configure {
+        finalizedBy 'reobfJar'
+    }
+}
+
 jar {
     manifest {
         attributes([
